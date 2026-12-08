@@ -29,6 +29,7 @@ import type {
   MenuItem,
   Order,
   OrderStatus,
+  PaymentMethod,
   StockMovement,
   StoreSettings,
 } from '../types';
@@ -258,6 +259,24 @@ export function AdminDashboard({
     await onUpdateSettings(settingsForm);
     setSettingsSaved(true);
     setTimeout(() => setSettingsSaved(false), 2500);
+  };
+
+  const activePaymentMethods: PaymentMethod[] =
+    settingsForm.enabledPaymentMethods && settingsForm.enabledPaymentMethods.length > 0
+      ? settingsForm.enabledPaymentMethods
+      : ['QRIS', 'Virtual Account', 'E-Wallet', 'Tunai / Kasir'];
+
+  const togglePaymentMethod = (method: PaymentMethod) => {
+    const exists = activePaymentMethods.includes(method);
+    if (exists && activePaymentMethods.length <= 1) {
+      setQrisError('Minimal harus ada 1 metode pembayaran yang aktif.');
+      return;
+    }
+    setQrisError(null);
+    const nextMethods = exists
+      ? activePaymentMethods.filter((m) => m !== method)
+      : [...activePaymentMethods, method];
+    setSettingsForm((s) => ({ ...s, enabledPaymentMethods: nextMethods }));
   };
 
   const handleQrisFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1158,14 +1177,14 @@ export function AdminDashboard({
                   </label>
                 </div>
 
-                {/* Seller QRIS Barcode Uploader */}
-                <div className="pt-2 border-t border-neutral-200 space-y-3">
+                {/* Payment Methods & Accounts Configuration */}
+                <div className="pt-4 border-t border-neutral-200 space-y-4">
                   <div>
-                    <span className="text-xs font-medium text-neutral-700 block">
-                      Barcode QRIS Penjual
-                    </span>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
-                      Unggah gambar barcode QRIS toko Anda sendiri agar tampil saat pembeli memilih pembayaran QRIS.
+                    <h3 className="text-sm font-semibold text-neutral-900">
+                      Metode &amp; Rekening Pembayaran Toko
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Aktifkan metode yang tersedia dan isi nomor rekening/tujuan pembayaran milik toko Anda sendiri (tidak ada nomor otomatis).
                     </p>
                   </div>
 
@@ -1175,69 +1194,249 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/70">
-                    <div className="w-28 h-28 rounded-lg border border-neutral-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
-                      {resolvedSettingsQrisUrl ? (
-                        <img
-                          src={resolvedSettingsQrisUrl}
-                          alt="Barcode QRIS Penjual"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain p-1"
-                        />
-                      ) : (
-                        <div className="flex flex-col items-center justify-center text-neutral-400 text-center p-2">
-                          <QrCode className="w-7 h-7 mb-1" />
-                          <span className="text-[10px] leading-tight">QRIS Bawaan</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex-1 space-y-2.5 w-full">
+                  {/* 1. QRIS */}
+                  <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/70 space-y-3">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div>
+                        <span className="text-xs font-semibold text-neutral-900 block">
+                          1. QRIS Instan
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Unggah gambar barcode QRIS resmi toko Anda
+                        </span>
+                      </div>
                       <input
-                        ref={qrisInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleQrisFileUpload}
-                        className="hidden"
+                        type="checkbox"
+                        checked={activePaymentMethods.includes('QRIS')}
+                        onChange={() => togglePaymentMethod('QRIS')}
+                        className="w-4 h-4 accent-[#114B36]"
                       />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={qrisUploading}
-                          onClick={() => qrisInputRef.current?.click()}
-                          className="px-3.5 py-2 rounded-lg bg-white border border-neutral-300 text-xs font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 inline-flex items-center gap-1.5"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>
-                            {qrisUploading
-                              ? 'Mengunggah QRIS...'
-                              : settingsForm.qrisImageUrl
-                              ? 'Ganti Gambar QRIS'
-                              : 'Unggah Gambar QRIS'}
-                          </span>
-                        </button>
+                    </label>
 
-                        {settingsForm.qrisImageUrl && (
-                          <button
-                            type="button"
-                            onClick={handleClearQrisImage}
-                            className="px-3 py-2 rounded-lg text-xs font-medium text-red-700 hover:bg-red-50"
-                          >
-                            Hapus Barcode
-                          </button>
+                    {activePaymentMethods.includes('QRIS') && (
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-2 border-t border-neutral-200">
+                        <div className="w-28 h-28 rounded-lg border border-neutral-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                          {resolvedSettingsQrisUrl ? (
+                            <img
+                              src={resolvedSettingsQrisUrl}
+                              alt="Barcode QRIS Penjual"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain p-1"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-neutral-400 text-center p-2">
+                              <QrCode className="w-7 h-7 mb-1" />
+                              <span className="text-[10px] leading-tight">Belum ada QRIS</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex-1 space-y-2.5 w-full">
+                          <input
+                            ref={qrisInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleQrisFileUpload}
+                            className="hidden"
+                          />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={qrisUploading}
+                              onClick={() => qrisInputRef.current?.click()}
+                              className="px-3.5 py-2 rounded-lg bg-white border border-neutral-300 text-xs font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 inline-flex items-center gap-1.5"
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>
+                                {qrisUploading
+                                  ? 'Mengunggah QRIS...'
+                                  : settingsForm.qrisImageUrl
+                                  ? 'Ganti Gambar QRIS'
+                                  : 'Unggah Gambar QRIS'}
+                              </span>
+                            </button>
+
+                            {settingsForm.qrisImageUrl && (
+                              <button
+                                type="button"
+                                onClick={handleClearQrisImage}
+                                className="px-3 py-2 rounded-lg text-xs font-medium text-red-700 hover:bg-red-50"
+                              >
+                                Hapus Barcode
+                              </button>
+                            )}
+                          </div>
+
+                          <input
+                            type="text"
+                            value={settingsForm.qrisImageUrl || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, qrisImageUrl: e.target.value }))
+                            }
+                            placeholder="Atau tempel URL gambar QRIS (/media/...)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono-tabular text-neutral-800 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Transfer Bank */}
+                  <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/70 space-y-3">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div>
+                        <span className="text-xs font-semibold text-neutral-900 block">
+                          2. Transfer Bank / Virtual Account
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Pembeli transfer ke rekening bank toko Anda
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={activePaymentMethods.includes('Virtual Account')}
+                        onChange={() => togglePaymentMethod('Virtual Account')}
+                        className="w-4 h-4 accent-[#114B36]"
+                      />
+                    </label>
+
+                    {activePaymentMethods.includes('Virtual Account') && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-neutral-200">
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">Nama Bank</span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={settingsForm.bankName || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, bankName: e.target.value }))
+                            }
+                            placeholder="Contoh: BCA / BRI"
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">No. Rekening</span>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={settingsForm.bankAccountNumber || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, bankAccountNumber: e.target.value }))
+                            }
+                            placeholder="Contoh: 1234567890"
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs font-mono-tabular text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">Atas Nama</span>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={settingsForm.bankAccountHolder || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, bankAccountHolder: e.target.value }))
+                            }
+                            placeholder="Nama pemilik rek."
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        {!settingsForm.bankAccountNumber?.trim() && (
+                          <p className="sm:col-span-3 text-[11px] text-amber-700">
+                            Isi Nama Bank dan No. Rekening agar metode ini dapat dipilih pembeli saat checkout.
+                          </p>
                         )}
                       </div>
+                    )}
+                  </div>
 
+                  {/* 3. E-Wallet */}
+                  <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/70 space-y-3">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div>
+                        <span className="text-xs font-semibold text-neutral-900 block">
+                          3. E-Wallet (GoPay / DANA / OVO / ShopeePay)
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Pembeli transfer ke nomor dompet digital toko Anda
+                        </span>
+                      </div>
                       <input
-                        type="text"
-                        value={settingsForm.qrisImageUrl || ''}
-                        onChange={(e) =>
-                          setSettingsForm((s) => ({ ...s, qrisImageUrl: e.target.value }))
-                        }
-                        placeholder="Atau tempel URL gambar QRIS (/uploads/...)"
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono-tabular text-neutral-800 focus:outline-none focus:border-[#114B36]"
+                        type="checkbox"
+                        checked={activePaymentMethods.includes('E-Wallet')}
+                        onChange={() => togglePaymentMethod('E-Wallet')}
+                        className="w-4 h-4 accent-[#114B36]"
                       />
-                    </div>
+                    </label>
+
+                    {activePaymentMethods.includes('E-Wallet') && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-neutral-200">
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">Jenis E-Wallet</span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={settingsForm.ewalletProvider || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, ewalletProvider: e.target.value }))
+                            }
+                            placeholder="Contoh: GoPay / DANA"
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">Nomor E-Wallet</span>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={settingsForm.ewalletNumber || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, ewalletNumber: e.target.value }))
+                            }
+                            placeholder="0812xxxxxxxx"
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs font-mono-tabular text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-neutral-600">Atas Nama Akun</span>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={settingsForm.ewalletAccountName || ''}
+                            onChange={(e) =>
+                              setSettingsForm((s) => ({ ...s, ewalletAccountName: e.target.value }))
+                            }
+                            placeholder="Nama akun penerima"
+                            className="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                          />
+                        </label>
+                        {!settingsForm.ewalletNumber?.trim() && (
+                          <p className="sm:col-span-3 text-[11px] text-amber-700">
+                            Isi Jenis dan Nomor E-Wallet agar metode ini dapat dipilih pembeli saat checkout.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4. Tunai / Kasir */}
+                  <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/70">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div>
+                        <span className="text-xs font-semibold text-neutral-900 block">
+                          4. Tunai / Bayar di Kasir (COD)
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Pembeli bayar tunai langsung di kasir atau saat diantar kurir
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={activePaymentMethods.includes('Tunai / Kasir')}
+                        onChange={() => togglePaymentMethod('Tunai / Kasir')}
+                        className="w-4 h-4 accent-[#114B36]"
+                      />
+                    </label>
                   </div>
                 </div>
 

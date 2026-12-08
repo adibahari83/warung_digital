@@ -93,6 +93,13 @@ export interface StoreSettings {
   serviceFeePercent: number;
   qrisMerchantName: string;
   qrisImageUrl?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountHolder?: string;
+  ewalletProvider?: string;
+  ewalletNumber?: string;
+  ewalletAccountName?: string;
+  enabledPaymentMethods?: PaymentMethod[];
 }
 
 export interface StoreSnapshot {

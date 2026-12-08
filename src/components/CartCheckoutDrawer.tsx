@@ -37,14 +37,42 @@ interface CartCheckoutDrawerProps {
 const PAYMENT_OPTIONS: Array<{
   id: PaymentMethod;
   label: string;
-  desc: string;
   icon: typeof QrCode;
 }> = [
-  { id: 'QRIS', label: 'QRIS Instan', desc: 'Scan via semua e-wallet & m-banking', icon: QrCode },
-  { id: 'Virtual Account', label: 'Virtual Account', desc: 'BCA, Mandiri, BNI otomatis terverifikasi', icon: Building2 },
-  { id: 'E-Wallet', label: 'E-Wallet Langsung', desc: 'GoPay, OVO, DANA instan', icon: Wallet },
-  { id: 'Tunai / Kasir', label: 'Bayar di Kasir / COD', desc: 'Konfirmasi langsung oleh kasir', icon: Banknote },
+  { id: 'QRIS', label: 'QRIS Instan', icon: QrCode },
+  { id: 'Virtual Account', label: 'Transfer Bank', icon: Building2 },
+  { id: 'E-Wallet', label: 'E-Wallet (GoPay / DANA / OVO)', icon: Wallet },
+  { id: 'Tunai / Kasir', label: 'Bayar di Kasir / COD', icon: Banknote },
 ];
+
+function isMethodConfigured(method: PaymentMethod, settings: StoreSettings): boolean {
+  if (method === 'QRIS') return Boolean(settings.qrisImageUrl?.trim());
+  if (method === 'Virtual Account') return Boolean(settings.bankAccountNumber?.trim());
+  if (method === 'E-Wallet') return Boolean(settings.ewalletNumber?.trim());
+  return true;
+}
+
+function getMethodDescription(method: PaymentMethod, settings: StoreSettings): string {
+  if (!isMethodConfigured(method, settings)) {
+    return 'Belum diatur oleh pemilik toko';
+  }
+  if (method === 'QRIS') {
+    return `Scan QRIS resmi ${settings.qrisMerchantName}`;
+  }
+  if (method === 'Virtual Account') {
+    const bank = settings.bankName?.trim() || 'Bank';
+    const rek = settings.bankAccountNumber?.trim() || '';
+    const holder = settings.bankAccountHolder?.trim();
+    return `${bank} · ${rek}${holder ? ` (a.n. ${holder})` : ''}`;
+  }
+  if (method === 'E-Wallet') {
+    const prov = settings.ewalletProvider?.trim() || 'E-Wallet';
+    const num = settings.ewalletNumber?.trim() || '';
+    const holder = settings.ewalletAccountName?.trim();
+    return `${prov} · ${num}${holder ? ` (a.n. ${holder})` : ''}`;
+  }
+  return 'Bayar langsung ke kasir atau kurir saat terima pesanan';
+}
 
 export function CartCheckoutDrawer({
   isOpen,
@@ -69,6 +97,28 @@ export function CartCheckoutDrawer({
   const [signingIn, setSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [nameInitialized, setNameInitialized] = useState(false);
+
+  const enabledMethods: PaymentMethod[] =
+    storeSettings.enabledPaymentMethods && storeSettings.enabledPaymentMethods.length > 0
+      ? storeSettings.enabledPaymentMethods
+      : ['QRIS', 'Virtual Account', 'E-Wallet', 'Tunai / Kasir'];
+
+  const visiblePaymentOptions = PAYMENT_OPTIONS.filter((opt) =>
+    enabledMethods.includes(opt.id)
+  );
+
+  useEffect(() => {
+    const currentIsSelectable =
+      enabledMethods.includes(paymentMethod) && isMethodConfigured(paymentMethod, storeSettings);
+    if (!currentIsSelectable) {
+      const firstReady = visiblePaymentOptions.find((opt) =>
+        isMethodConfigured(opt.id, storeSettings)
+      );
+      if (firstReady) {
+        setPaymentMethod(firstReady.id);
+      }
+    }
+  }, [enabledMethods, paymentMethod, storeSettings, visiblePaymentOptions]);
 
   useEffect(() => {
     if (!nameInitialized && currentUser?.displayName && !customerName) {
@@ -107,6 +157,10 @@ export function CartCheckoutDrawer({
     setFormError(null);
     if (!currentUser || !currentUser.emailVerified) {
       setFormError('Silakan masuk dengan akun Google terlebih dahulu sebelum membuat pesanan.');
+      return;
+    }
+    if (!enabledMethods.includes(paymentMethod) || !isMethodConfigured(paymentMethod, storeSettings)) {
+      setFormError('Metode pembayaran yang dipilih belum tersedia. Silakan pilih metode lain.');
       return;
     }
     const effectiveName = (customerName.trim() || currentUser.displayName || '').trim();
@@ -358,19 +412,24 @@ export function CartCheckoutDrawer({
 
               <div>
                 <span className="text-xs font-medium text-[#4A4742] block mb-2">
-                  Metode Pembayaran Terintegrasi
+                  Metode Pembayaran Toko
                 </span>
                 <div className="space-y-2">
-                  {PAYMENT_OPTIONS.map((opt) => {
+                  {visiblePaymentOptions.map((opt) => {
                     const Icon = opt.icon;
-                    const active = paymentMethod === opt.id;
+                    const configured = isMethodConfigured(opt.id, storeSettings);
+                    const active = paymentMethod === opt.id && configured;
+                    const desc = getMethodDescription(opt.id, storeSettings);
                     return (
                       <button
                         key={opt.id}
                         type="button"
+                        disabled={!configured}
                         onClick={() => setPaymentMethod(opt.id)}
                         className={`w-full flex items-center gap-3 p-3 rounded-lg border text-left transition-colors ${
-                          active
+                          !configured
+                            ? 'bg-[#F3F1ED] border-[#E6E2DC] opacity-60 cursor-not-allowed'
+                            : active
                             ? 'bg-white border-[#114B36] ring-1 ring-[#114B36]'
                             : 'bg-white border-[#E6E2DC] hover:border-[#C9C3B8]'
                         }`}
@@ -384,7 +443,7 @@ export function CartCheckoutDrawer({
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-[#161615]">{opt.label}</p>
-                          <p className="text-xs text-[#6B6760] truncate">{opt.desc}</p>
+                          <p className="text-xs text-[#6B6760] truncate">{desc}</p>
                         </div>
                       </button>
                     );

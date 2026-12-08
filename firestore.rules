@@ -50,7 +50,12 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['storeName', 'subtitle', 'isOpen', 'serviceFeePercent', 'qrisMerchantName', 'updatedAt']) &&
-        data.keys().hasOnly(['storeName', 'subtitle', 'isOpen', 'serviceFeePercent', 'qrisMerchantName', 'qrisImageUrl', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'storeName', 'subtitle', 'isOpen', 'serviceFeePercent', 'qrisMerchantName', 'qrisImageUrl',
+          'bankName', 'bankAccountNumber', 'bankAccountHolder',
+          'ewalletProvider', 'ewalletNumber', 'ewalletAccountName',
+          'enabledPaymentMethods', 'updatedAt'
+        ]) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100 &&
         data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 240 &&
         data.isOpen is bool &&
@@ -58,6 +63,18 @@ service cloud.firestore {
         data.serviceFeePercent >= 0 && data.serviceFeePercent <= 25 &&
         data.qrisMerchantName is string && data.qrisMerchantName.size() >= 1 && data.qrisMerchantName.size() <= 120 &&
         (!('qrisImageUrl' in data) || (data.qrisImageUrl is string && data.qrisImageUrl.size() <= 500)) &&
+        (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 60)) &&
+        (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 40)) &&
+        (!('bankAccountHolder' in data) || (data.bankAccountHolder is string && data.bankAccountHolder.size() <= 100)) &&
+        (!('ewalletProvider' in data) || (data.ewalletProvider is string && data.ewalletProvider.size() <= 60)) &&
+        (!('ewalletNumber' in data) || (data.ewalletNumber is string && data.ewalletNumber.size() <= 40)) &&
+        (!('ewalletAccountName' in data) || (data.ewalletAccountName is string && data.ewalletAccountName.size() <= 100)) &&
+        (!('enabledPaymentMethods' in data) || (
+          data.enabledPaymentMethods is list &&
+          data.enabledPaymentMethods.size() >= 1 &&
+          data.enabledPaymentMethods.size() <= 4 &&
+          data.enabledPaymentMethods.hasOnly(['QRIS', 'Virtual Account', 'E-Wallet', 'Tunai / Kasir'])
+        )) &&
         data.updatedAt is timestamp;
     }
 

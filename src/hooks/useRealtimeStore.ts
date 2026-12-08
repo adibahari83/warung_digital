@@ -45,6 +45,21 @@ import type {
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
+const ALL_PAYMENT_METHODS: PaymentMethod[] = [
+  'QRIS',
+  'Virtual Account',
+  'E-Wallet',
+  'Tunai / Kasir',
+];
+
+function normalizeEnabledMethods(val: unknown): PaymentMethod[] {
+  if (!Array.isArray(val)) return ALL_PAYMENT_METHODS;
+  const valid = val.filter((item): item is PaymentMethod =>
+    typeof item === 'string' && ALL_PAYMENT_METHODS.includes(item as PaymentMethod)
+  );
+  return valid.length > 0 ? Array.from(new Set(valid)) : ['Tunai / Kasir'];
+}
+
 const DEFAULT_SETTINGS: StoreSettings = {
   storeName: 'Kala Rasa',
   subtitle: 'Dapur & Ruang Seduh Harian — Pesan Langsung dari Meja atau Rumah',
@@ -52,6 +67,13 @@ const DEFAULT_SETTINGS: StoreSettings = {
   serviceFeePercent: 5,
   qrisMerchantName: 'KALA RASA CULINARY STUDIO',
   qrisImageUrl: '',
+  bankName: '',
+  bankAccountNumber: '',
+  bankAccountHolder: '',
+  ewalletProvider: '',
+  ewalletNumber: '',
+  ewalletAccountName: '',
+  enabledPaymentMethods: ALL_PAYMENT_METHODS,
 };
 
 function toIsoString(val: unknown): string {
@@ -200,6 +222,13 @@ export function useRealtimeStore() {
             serviceFeePercent: Number(data.serviceFeePercent ?? 5),
             qrisMerchantName: String(data.qrisMerchantName || DEFAULT_SETTINGS.qrisMerchantName),
             qrisImageUrl: typeof data.qrisImageUrl === 'string' ? data.qrisImageUrl : '',
+            bankName: typeof data.bankName === 'string' ? data.bankName : '',
+            bankAccountNumber: typeof data.bankAccountNumber === 'string' ? data.bankAccountNumber : '',
+            bankAccountHolder: typeof data.bankAccountHolder === 'string' ? data.bankAccountHolder : '',
+            ewalletProvider: typeof data.ewalletProvider === 'string' ? data.ewalletProvider : '',
+            ewalletNumber: typeof data.ewalletNumber === 'string' ? data.ewalletNumber : '',
+            ewalletAccountName: typeof data.ewalletAccountName === 'string' ? data.ewalletAccountName : '',
+            enabledPaymentMethods: normalizeEnabledMethods(data.enabledPaymentMethods),
           });
         }
       },
@@ -712,14 +741,15 @@ export function useRealtimeStore() {
             .toUpperCase()
             .replace(/[^A-Z]/g, 'PAY')}-${orderNumber}-${refSuffix}`;
 
+          const configuredBankNumber =
+            typeof settingsData.bankAccountNumber === 'string'
+              ? settingsData.bankAccountNumber.trim().slice(0, 40)
+              : '';
           const vaNumber =
-            payload.paymentMethod === 'Virtual Account'
-              ? `8801${payload.customerPhone.replace(/\D/g, '').slice(-10).padStart(10, '0')}`
+            payload.paymentMethod === 'Virtual Account' && configuredBankNumber
+              ? configuredBankNumber
               : null;
-          const qrisPayload =
-            payload.paymentMethod === 'QRIS'
-              ? `00020101021226580016ID.KALARASA.QRIS0114${orderNumber}${total}6304${refSuffix}`
-              : null;
+          const qrisPayload: string | null = null;
 
           const tableOrAddress =
             payload.tableOrAddress.trim() ||
@@ -829,17 +859,12 @@ export function useRealtimeStore() {
         throw new Error('Metode pembayaran tidak dapat diubah karena pesanan sudah diproses atau lunas.');
       }
 
-      const refSuffix = existing.paymentReference.split('-').pop() || '0000';
+      const configuredBankNumber = (storeSettings.bankAccountNumber || '').trim().slice(0, 40);
       const nextVa =
         paymentMethod === 'Virtual Account'
-          ? existing.virtualAccountNumber ||
-            `8801${existing.customerPhone.replace(/\D/g, '').slice(-10).padStart(10, '0')}`
+          ? configuredBankNumber || null
           : existing.virtualAccountNumber || null;
-      const nextQris =
-        paymentMethod === 'QRIS'
-          ? existing.qrisPayload ||
-            `00020101021226580016ID.KALARASA.QRIS0114${existing.orderNumber}${existing.total}6304${refSuffix}`
-          : existing.qrisPayload || null;
+      const nextQris = existing.qrisPayload || null;
 
       try {
         await updateDoc(doc(db, 'orders', orderId), {
@@ -1021,6 +1046,34 @@ export function useRealtimeStore() {
           typeof payload.qrisImageUrl === 'string'
             ? payload.qrisImageUrl.trim().slice(0, 500)
             : storeSettings.qrisImageUrl || '',
+        bankName:
+          typeof payload.bankName === 'string'
+            ? payload.bankName.trim().slice(0, 60)
+            : storeSettings.bankName || '',
+        bankAccountNumber:
+          typeof payload.bankAccountNumber === 'string'
+            ? payload.bankAccountNumber.trim().slice(0, 40)
+            : storeSettings.bankAccountNumber || '',
+        bankAccountHolder:
+          typeof payload.bankAccountHolder === 'string'
+            ? payload.bankAccountHolder.trim().slice(0, 100)
+            : storeSettings.bankAccountHolder || '',
+        ewalletProvider:
+          typeof payload.ewalletProvider === 'string'
+            ? payload.ewalletProvider.trim().slice(0, 60)
+            : storeSettings.ewalletProvider || '',
+        ewalletNumber:
+          typeof payload.ewalletNumber === 'string'
+            ? payload.ewalletNumber.trim().slice(0, 40)
+            : storeSettings.ewalletNumber || '',
+        ewalletAccountName:
+          typeof payload.ewalletAccountName === 'string'
+            ? payload.ewalletAccountName.trim().slice(0, 100)
+            : storeSettings.ewalletAccountName || '',
+        enabledPaymentMethods:
+          payload.enabledPaymentMethods !== undefined
+            ? normalizeEnabledMethods(payload.enabledPaymentMethods)
+            : normalizeEnabledMethods(storeSettings.enabledPaymentMethods),
       };
 
       try {
@@ -1237,6 +1290,13 @@ export function useRealtimeStore() {
             settings.qrisMerchantName || DEFAULT_SETTINGS.qrisMerchantName
           ).slice(0, 120),
           qrisImageUrl: remapImage(settings.qrisImageUrl).slice(0, 500),
+          bankName: String(settings.bankName || '').trim().slice(0, 60),
+          bankAccountNumber: String(settings.bankAccountNumber || '').trim().slice(0, 40),
+          bankAccountHolder: String(settings.bankAccountHolder || '').trim().slice(0, 100),
+          ewalletProvider: String(settings.ewalletProvider || '').trim().slice(0, 60),
+          ewalletNumber: String(settings.ewalletNumber || '').trim().slice(0, 40),
+          ewalletAccountName: String(settings.ewalletAccountName || '').trim().slice(0, 100),
+          enabledPaymentMethods: normalizeEnabledMethods(settings.enabledPaymentMethods),
           updatedAt: serverTimestamp(),
         })
       );

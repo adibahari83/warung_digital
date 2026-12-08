@@ -50,6 +50,34 @@
           "type": "string",
           "maxLength": 500
         },
+        "bankName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "bankAccountNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bankAccountHolder": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "ewalletProvider": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "ewalletNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ewalletAccountName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "enabledPaymentMethods": {
+          "type": "array",
+          "maxItems": 4
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"

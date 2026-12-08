@@ -130,7 +130,7 @@ export function StorefrontView({
                   Sajian hangat dari dapur harian, siap dipesan dalam hitungan detik.
                 </h1>
                 <p className="mt-5 text-base text-[#4A4742] leading-relaxed max-w-xl">
-                  {storeSettings.subtitle}. Pilih menu favorit Anda, bayar langsung lewat QRIS atau Virtual Account, dan pantau pesanan secara real-time.
+                  {storeSettings.subtitle}. Pilih menu favorit Anda, bayar langsung lewat QRIS, Transfer Bank, atau E-Wallet, dan pantau pesanan secara real-time.
                 </p>
               </div>
 
@@ -172,7 +172,7 @@ export function StorefrontView({
             </div>
             <div>
               <p className="text-sm font-semibold text-[#161615]">Pembayaran Terintegrasi</p>
-              <p className="text-xs text-[#6B6760] mt-1">QRIS instan, Virtual Account, E-Wallet, atau Tunai.</p>
+              <p className="text-xs text-[#6B6760] mt-1">QRIS instan, Transfer Bank, E-Wallet, atau Tunai.</p>
             </div>
             <div>
               <p className="text-sm font-semibold text-[#161615]">Unggah Menu Mandiri</p>
@@ -377,7 +377,7 @@ export function StorefrontView({
                 Dimasak segar setiap pagi dengan bahan pilihan dan ketersediaan porsi yang terjaga.
               </h2>
               <p className="text-sm text-[#4A4742] mt-3 leading-relaxed max-w-2xl">
-                Setiap pesanan langsung diteruskan ke dapur dan kasir kami. Selesaikan pembayaran lewat QRIS atau Virtual Account, lalu pantau status penyajian hidangan Anda secara langsung.
+                Setiap pesanan langsung diteruskan ke dapur dan kasir kami. Selesaikan pembayaran lewat QRIS, Transfer Bank, atau E-Wallet, lalu pantau status penyajian hidangan Anda secara langsung.
               </p>
             </div>
             <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-end">
