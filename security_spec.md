@@ -1,7 +1,7 @@
 # Security Specification & Red-Team Payloads
 
 ## 1. Data Invariants
-1. **Admin Authority Only for Payments & Catalog**: Only verified admins (`tag.malang12@gmail.com` with `email_verified == true` or UIDs listed in `/admins/{uid}`) may mark an order `'Lunas'`, advance fulfillment status (`Diproses`, `Siap Diambil`, `Selesai`, `Dibatalkan`), mutate menu metadata/prices, upload `/media`, or change `/settings/store`.
+1. **Admin Authority Only for Payments & Catalog**: Only verified admins (`esbete83@gmail.com` with `email_verified == true` or UIDs listed in `/admins/{uid}`) may mark an order `'Lunas'`, advance fulfillment status (`Diproses`, `Siap Diambil`, `Selesai`, `Dibatalkan`), mutate menu metadata/prices, upload `/media`, or change `/settings/store`.
 2. **Buyer Identity & PII Isolation**: Customers must authenticate with a verified Google account to create an order. Every order stores `buyerUid == request.auth.uid`. Customers may only `get` or `list` documents where `resource.data.buyerUid == request.auth.uid`.
 3. **Atomic Stock Deduction**: Buyers deducting stock during checkout may ONLY modify `['stock', 'updatedAt']` on an active `menuItems/{menuId}` document, and `incoming().stock` must be a non-negative integer strictly lower than `existing().stock`.
 4. **Payment Method Switching Window**: A buyer can update `paymentMethod`, `qrisPayload`, `virtualAccountNumber`, and `updatedAt` on their own order ONLY while `existing().paymentStatus == 'Menunggu Pembayaran'` and `existing().orderStatus != 'Dibatalkan'` and `existing().orderStatus != 'Selesai'`.
