@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
+import { useResolvedImageUrl } from '../utils/mediaResolver';
 
 interface MenuImageProps {
   src?: string;
@@ -8,9 +9,14 @@ interface MenuImageProps {
 }
 
 export function MenuImage({ src, alt, className = '' }: MenuImageProps) {
+  const resolvedSrc = useResolvedImageUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-[#EFECE6] text-[#6B6760] select-none ${className}`}
@@ -26,7 +32,7 @@ export function MenuImage({ src, alt, className = '' }: MenuImageProps) {
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

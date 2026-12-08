@@ -177,7 +177,7 @@ export function MenuFormModal({
           {/* Photo Upload Area */}
           <div>
             <span className="text-xs font-medium text-neutral-700 block mb-2">
-              Foto Menu (Simpan Otomatis ke Server)
+              Foto Menu (Simpan Otomatis ke Cloud)
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
               <div className="sm:col-span-5 aspect-[4/3] rounded-lg overflow-hidden border border-neutral-200 bg-neutral-50">
@@ -241,7 +241,7 @@ export function MenuFormModal({
                 type="text"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="/uploads/... atau https://..."
+                placeholder="/media/... atau https://..."
                 className="mt-1 w-full px-3 py-2 rounded-lg border border-neutral-300 text-xs font-mono-tabular text-neutral-800 focus:outline-none focus:border-[#114B36]"
               />
             </label>

@@ -37,6 +37,7 @@ import { compressImageFile, formatDateTime, formatRupiah } from '../utils/format
 import { MenuImage } from './MenuImage';
 import { MenuFormModal } from './MenuFormModal';
 import { PWAInstallButton } from './PWAInstallButton';
+import { useResolvedImageUrl } from '../utils/mediaResolver';
 
 type AdminTab = 'orders' | 'menu' | 'stock' | 'settings';
 
@@ -128,6 +129,7 @@ export function AdminDashboard({
   const [qrisUploading, setQrisUploading] = useState(false);
   const [qrisError, setQrisError] = useState<string | null>(null);
   const qrisInputRef = useRef<HTMLInputElement | null>(null);
+  const resolvedSettingsQrisUrl = useResolvedImageUrl(settingsForm.qrisImageUrl);
 
   // Backup / restore / storage state
   const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
@@ -614,7 +616,7 @@ export function AdminDashboard({
               />
               <span className="whitespace-nowrap">
                 {connectionState === 'connected'
-                  ? `Sinkron Langsung · ${connectedClients} klien`
+                  ? 'Sinkron Cloud Real-Time'
                   : connectionState === 'connecting'
                   ? 'Menghubungkan...'
                   : 'Koneksi Terputus'}
@@ -1175,9 +1177,9 @@ export function AdminDashboard({
 
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/70">
                     <div className="w-28 h-28 rounded-lg border border-neutral-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
-                      {settingsForm.qrisImageUrl ? (
+                      {resolvedSettingsQrisUrl ? (
                         <img
-                          src={settingsForm.qrisImageUrl}
+                          src={resolvedSettingsQrisUrl}
                           alt="Barcode QRIS Penjual"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain p-1"

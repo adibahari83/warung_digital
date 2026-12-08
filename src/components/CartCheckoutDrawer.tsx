@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Plus, Minus, Trash2, ArrowRight, QrCode, Building2, Wallet, Banknote } from 'lucide-react';
 import type { MenuItem, OrderType, PaymentMethod, StoreSettings } from '../types';
 import { formatRupiah } from '../utils/format';
@@ -17,6 +17,13 @@ interface CartCheckoutDrawerProps {
   storeSettings: StoreSettings;
   onUpdateQty: (menuId: string, qty: number) => void;
   onRemoveItem: (menuId: string) => void;
+  currentUser: {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    emailVerified: boolean;
+  } | null;
+  onSignInBuyer: () => Promise<void>;
   onSubmitOrder: (payload: {
     customerName: string;
     customerPhone: string;
@@ -47,6 +54,8 @@ export function CartCheckoutDrawer({
   storeSettings,
   onUpdateQty,
   onRemoveItem,
+  currentUser,
+  onSignInBuyer,
   onSubmitOrder,
 }: CartCheckoutDrawerProps) {
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -57,7 +66,16 @@ export function CartCheckoutDrawer({
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS');
   const [submitting, setSubmitting] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [nameInitialized, setNameInitialized] = useState(false);
+
+  useEffect(() => {
+    if (!nameInitialized && currentUser?.displayName && !customerName) {
+      setCustomerName(currentUser.displayName);
+      setNameInitialized(true);
+    }
+  }, [currentUser?.displayName, customerName, nameInitialized]);
 
   if (!isOpen) return null;
 
@@ -72,10 +90,27 @@ export function CartCheckoutDrawer({
   const serviceFee = Math.round(subtotal * (storeSettings.serviceFeePercent / 100));
   const total = subtotal + serviceFee;
 
+  const handleBuyerGoogleSignIn = async () => {
+    setFormError(null);
+    setSigningIn(true);
+    try {
+      await onSignInBuyer();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!customerName.trim() || !customerPhone.trim()) {
+    if (!currentUser || !currentUser.emailVerified) {
+      setFormError('Silakan masuk dengan akun Google terlebih dahulu sebelum membuat pesanan.');
+      return;
+    }
+    const effectiveName = (customerName.trim() || currentUser.displayName || '').trim();
+    if (!effectiveName || !customerPhone.trim()) {
       setFormError('Nama pemesan dan nomor WhatsApp wajib diisi.');
       return;
     }
@@ -83,7 +118,7 @@ export function CartCheckoutDrawer({
     setSubmitting(true);
     try {
       await onSubmitOrder({
-        customerName: customerName.trim(),
+        customerName: effectiveName,
         customerPhone: customerPhone.trim(),
         orderType,
         tableOrAddress: tableOrAddress.trim(),
@@ -213,6 +248,29 @@ export function CartCheckoutDrawer({
               {formError && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
                   {formError}
+                </div>
+              )}
+
+              {!currentUser ? (
+                <div className="p-4 rounded-lg bg-white border border-[#DCD7CE] space-y-2.5">
+                  <p className="text-xs font-semibold text-[#161615]">
+                    Masuk Akun Google untuk Menyimpan Pesanan
+                  </p>
+                  <p className="text-[11px] text-[#6B6760] leading-relaxed">
+                    Riwayat pesanan dan status pembayaran Anda tersimpan aman dan dapat dipantau dari perangkat mana saja.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={handleBuyerGoogleSignIn}
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#161615] text-white text-xs font-semibold hover:bg-[#2C2C2A] disabled:opacity-50 transition-colors"
+                  >
+                    {signingIn ? 'Membuka Google...' : 'Masuk dengan Google'}
+                  </button>
+                </div>
+              ) : (
+                <div className="px-3.5 py-2.5 rounded-lg bg-[#114B36]/5 border border-[#114B36]/20 text-xs text-[#114B36]">
+                  Masuk sebagai <strong>{currentUser.email}</strong>
                 </div>
               )}
 
@@ -377,7 +435,7 @@ export function CartCheckoutDrawer({
                 <button
                   type="submit"
                   form="checkout-form"
-                  disabled={submitting || !storeSettings.isOpen}
+                  disabled={submitting || !storeSettings.isOpen || !currentUser}
                   className="flex-1 py-3 px-5 rounded-lg bg-[#114B36] text-white text-sm font-semibold hover:bg-[#0D3B2A] disabled:opacity-50 transition-colors"
                 >
                   {submitting ? 'Memproses Pesanan...' : `Buat Pesanan · ${formatRupiah(total)}`}

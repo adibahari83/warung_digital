@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRealtimeStore } from './hooks/useRealtimeStore';
 import { StorefrontView } from './components/StorefrontView';
 import { CartCheckoutDrawer, type CartEntry } from './components/CartCheckoutDrawer';
@@ -6,21 +6,15 @@ import { OrderPaymentModal } from './components/OrderPaymentModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminAuthGate } from './components/AdminAuthGate';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { playChime } from './utils/format';
-
-const MY_ORDERS_KEY = 'kalarasa_my_order_refs';
-
-interface TrackedOrderRef {
-  id: string;
-  paymentReference: string;
-}
 
 function isAdminPath(): boolean {
   const cleanPath = window.location.pathname.replace(/\/+$/, '');
   return cleanPath === '/admin' || cleanPath.endsWith('/admin');
 }
 
-export default function App() {
+function AppShell() {
   const {
     menuItems,
     orders,
@@ -30,13 +24,11 @@ export default function App() {
     connectionState,
     isLoading,
     error,
+    authReady,
+    currentUser,
     isAdminAuthenticated,
-    needsAdminSetup,
-    checkAdminStatus,
-    claimAdminPasscode,
-    loginAdmin,
-    logoutAdmin,
-    trackCustomerOrders,
+    signInWithGoogle,
+    logoutUser,
     refreshState,
     uploadImage,
     createMenu,
@@ -60,16 +52,6 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
-  const [myOrderRefs, setMyOrderRefs] = useState<TrackedOrderRef[]>(() => {
-    try {
-      const saved = localStorage.getItem(MY_ORDERS_KEY);
-      if (!saved) return [];
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? (parsed as TrackedOrderRef[]) : [];
-    } catch {
-      return [];
-    }
-  });
 
   useEffect(() => {
     const syncRoute = () => {
@@ -79,14 +61,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncRoute);
   }, []);
 
-  // Load customer's own tracked orders on mount if any exist in localStorage
-  useEffect(() => {
-    if (!isAdminRoute && myOrderRefs.length > 0) {
-      trackCustomerOrders(myOrderRefs);
-    }
-  }, [isAdminRoute, myOrderRefs, trackCustomerOrders]);
-
-  // Clamp cart quantities whenever server stock drops in real-time
+  // Clamp cart quantities whenever Firestore stock drops in real-time
   useEffect(() => {
     setCart((prev) =>
       prev
@@ -101,11 +76,6 @@ export default function App() {
         .filter((x): x is CartEntry => x !== null)
     );
   }, [menuItems]);
-
-  const myOrders = useMemo(() => {
-    const trackedIds = new Set(myOrderRefs.map((r) => r.id));
-    return orders.filter((o) => trackedIds.has(o.id));
-  }, [orders, myOrderRefs]);
 
   const handleAddToCart = (menuId: string, qty = 1) => {
     const menu = menuItems.find((m) => m.id === menuId);
@@ -148,18 +118,6 @@ export default function App() {
     playChime('order');
     setCart([]);
     setCartOpen(false);
-
-    const updatedRefs: TrackedOrderRef[] = [
-      { id: newOrder.id, paymentReference: newOrder.paymentReference },
-      ...myOrderRefs.filter((r) => r.id !== newOrder.id),
-    ].slice(0, 12);
-    setMyOrderRefs(updatedRefs);
-    try {
-      localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(updatedRefs));
-    } catch {
-      // Ignore storage limits
-    }
-
     setActiveOrderId(newOrder.id);
     setOrderModalOpen(true);
   };
@@ -194,7 +152,7 @@ export default function App() {
             connectionState={connectionState}
             connectedClients={connectedClients}
             onExitAdmin={exitAdminToStorefront}
-            onLogout={logoutAdmin}
+            onLogout={logoutUser}
             onUploadImage={uploadImage}
             onCreateMenu={createMenu}
             onUpdateMenu={updateMenu}
@@ -212,10 +170,10 @@ export default function App() {
         ) : (
           <AdminAuthGate
             storeName={storeSettings.storeName}
-            needsSetup={needsAdminSetup}
-            onCheckStatus={checkAdminStatus}
-            onClaimPasscode={claimAdminPasscode}
-            onLogin={loginAdmin}
+            authReady={authReady}
+            currentUser={currentUser}
+            onSignInGoogle={signInWithGoogle}
+            onLogout={logoutUser}
             onBackToStore={exitAdminToStorefront}
           />
         )
@@ -228,7 +186,7 @@ export default function App() {
           onUpdateQty={handleUpdateQty}
           onOpenCart={() => setCartOpen(true)}
           onOpenOrders={() => setOrderModalOpen(true)}
-          myOrdersCount={myOrders.length}
+          myOrdersCount={orders.length}
           isLoading={isLoading}
         />
       )}
@@ -243,21 +201,33 @@ export default function App() {
             storeSettings={storeSettings}
             onUpdateQty={handleUpdateQty}
             onRemoveItem={handleRemoveCartItem}
+            currentUser={currentUser}
+            onSignInBuyer={signInWithGoogle}
             onSubmitOrder={handleSubmitOrder}
           />
 
           <OrderPaymentModal
             isOpen={orderModalOpen}
             onClose={() => setOrderModalOpen(false)}
-            orders={myOrders}
+            orders={orders}
             activeOrderId={activeOrderId}
             onSelectOrder={setActiveOrderId}
             storeSettings={storeSettings}
+            currentUser={currentUser}
+            onSignInBuyer={signInWithGoogle}
             onChangePaymentMethod={changeOrderPaymentMethod}
           />
         </>
       )}
       <OfflineIndicator />
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppShell />
+    </ErrorBoundary>
   );
 }

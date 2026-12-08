@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Order, PaymentMethod, StoreSettings } from '../types';
 import { formatDateTime, formatRupiah, generateQrisMatrix, playChime } from '../utils/format';
+import { useResolvedImageUrl } from '../utils/mediaResolver';
 
 interface OrderPaymentModalProps {
   isOpen: boolean;
@@ -23,6 +24,13 @@ interface OrderPaymentModalProps {
   activeOrderId: string | null;
   onSelectOrder: (orderId: string) => void;
   storeSettings: StoreSettings;
+  currentUser?: {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    emailVerified: boolean;
+  } | null;
+  onSignInBuyer?: () => Promise<void>;
   onChangePaymentMethod: (
     orderId: string,
     paymentReference: string,
@@ -51,6 +59,8 @@ export function OrderPaymentModal({
   activeOrderId,
   onSelectOrder,
   storeSettings,
+  currentUser,
+  onSignInBuyer,
   onChangePaymentMethod,
 }: OrderPaymentModalProps) {
   const [copied, setCopied] = useState(false);
@@ -58,11 +68,13 @@ export function OrderPaymentModal({
   const [editingMethod, setEditingMethod] = useState(false);
   const [switchingMethod, setSwitchingMethod] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const prevPaymentStatusRef = useRef<string | null>(null);
+  const resolvedQrisImageUrl = useResolvedImageUrl(storeSettings.qrisImageUrl);
 
   useEffect(() => {
     setQrisImgError(false);
-  }, [storeSettings.qrisImageUrl]);
+  }, [resolvedQrisImageUrl]);
 
   useEffect(() => {
     setEditingMethod(false);
@@ -153,11 +165,32 @@ export function OrderPaymentModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {orders.length === 0 || !activeOrder ? (
-            <div className="text-center py-12">
-              <p className="font-display text-lg text-[#161615]">Belum ada pesanan aktif</p>
-              <p className="text-sm text-[#6B6760] mt-1">
-                Pesanan yang baru Anda buat akan tampil di sini beserta kode pembayaran dan progres dapur.
+            <div className="text-center py-12 space-y-3">
+              <p className="font-display text-lg text-[#161615]">
+                {currentUser ? 'Belum ada pesanan aktif' : 'Lihat Riwayat Pesanan Anda'}
               </p>
+              <p className="text-sm text-[#6B6760] max-w-sm mx-auto">
+                {currentUser
+                  ? 'Pesanan yang baru Anda buat akan tampil di sini beserta kode pembayaran dan progres dapur.'
+                  : 'Masuk dengan akun Google untuk memuat status pembayaran dan riwayat pesanan Anda secara real-time.'}
+              </p>
+              {!currentUser && onSignInBuyer && (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={async () => {
+                    setSigningIn(true);
+                    try {
+                      await onSignInBuyer();
+                    } finally {
+                      setSigningIn(false);
+                    }
+                  }}
+                  className="mt-2 px-5 py-2.5 rounded-lg bg-[#114B36] text-white text-xs font-semibold hover:bg-[#0D3B2A] disabled:opacity-50"
+                >
+                  {signingIn ? 'Membuka Google...' : 'Masuk dengan Google'}
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -320,9 +353,9 @@ export function OrderPaymentModal({
                   {activeOrder.paymentMethod === 'QRIS' && (
                     <div className="flex flex-col sm:flex-row items-center gap-6">
                       <div className="p-4 bg-white border border-[#E6E2DC] rounded-xl shrink-0">
-                        {storeSettings.qrisImageUrl && !qrisImgError ? (
+                        {resolvedQrisImageUrl && !qrisImgError ? (
                           <img
-                            src={storeSettings.qrisImageUrl}
+                            src={resolvedQrisImageUrl}
                             alt={`Kode QRIS ${storeSettings.qrisMerchantName}`}
                             referrerPolicy="no-referrer"
                             onError={() => setQrisImgError(true)}

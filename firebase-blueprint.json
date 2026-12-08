@@ -1,0 +1,397 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront and payment configuration.",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "serviceFeePercent": {
+          "type": "number"
+        },
+        "qrisMerchantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "qrisImageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeName",
+        "subtitle",
+        "isOpen",
+        "serviceFeePercent",
+        "qrisMerchantName",
+        "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Catalog dish or beverage item with live inventory count.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Makanan Utama",
+            "Kopi & Minuman",
+            "Pastry & Camilan",
+            "Kemasan / Pantry"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "price": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "description",
+        "price",
+        "stock",
+        "unit",
+        "imageUrl",
+        "isAvailable",
+        "featured",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record with payment status and fulfillment tracking.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "orderType": {
+          "type": "string",
+          "enum": ["Makan di Tempat", "Ambil Sendiri", "Kirim Kurir"]
+        },
+        "tableOrAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "serviceFee": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["QRIS", "Virtual Account", "E-Wallet", "Tunai / Kasir"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Menunggu Pembayaran", "Lunas", "Dibatalkan"]
+        },
+        "paymentReference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "virtualAccountNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "qrisPayload": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "orderStatus": {
+          "type": "string",
+          "enum": [
+            "Pesanan Baru",
+            "Diproses",
+            "Siap Diambil",
+            "Selesai",
+            "Dibatalkan"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orderNumber",
+        "buyerUid",
+        "customerName",
+        "customerPhone",
+        "orderType",
+        "tableOrAddress",
+        "notes",
+        "items",
+        "subtotal",
+        "serviceFee",
+        "total",
+        "paymentMethod",
+        "paymentStatus",
+        "paymentReference",
+        "orderStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Audit ledger entry for inventory deductions, restorations, and admin restocks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "menuId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "menuName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "previousStock": {
+          "type": "integer"
+        },
+        "newStock": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "menuId",
+        "menuName",
+        "delta",
+        "previousStock",
+        "newStock",
+        "reason",
+        "actorUid",
+        "timestamp"
+      ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed uploaded menu photo or seller QRIS image.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 350000
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "uploadedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dataUrl", "filename", "uploadedBy", "createdAt"]
+    },
+    "OrderCounter": {
+      "title": "OrderCounter",
+      "description": "Monotonic order sequence counter.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["value", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Store administrators allowed to manage catalog, orders, QRIS, and backups."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public storefront and QRIS merchant settings (singleton doc 'store')."
+    },
+    "/menuItems/{menuId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Catalog menu items and live stock counts."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders with PII restricted to the owning buyerUid or admins."
+    },
+    "/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Audit log of inventory adjustments."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Uploaded menu and QRIS compressed images referenced by /media/{mediaId}."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/OrderCounter" },
+      "description": "Order number counter document ('orders')."
+    }
+  }
+}

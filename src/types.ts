@@ -52,6 +52,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   orderNumber: string;
+  buyerUid?: string;
   customerName: string;
   customerPhone: string;
   orderType: OrderType;
@@ -80,6 +81,8 @@ export interface StockMovement {
   previousStock: number;
   newStock: number;
   reason: string;
+  actorUid?: string;
+  orderId?: string;
   timestamp: string;
 }
 

@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'tag.malang12@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeName', 'subtitle', 'isOpen', 'serviceFeePercent', 'qrisMerchantName', 'updatedAt']) &&
+        data.keys().hasOnly(['storeName', 'subtitle', 'isOpen', 'serviceFeePercent', 'qrisMerchantName', 'qrisImageUrl', 'updatedAt']) &&
+        data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 240 &&
+        data.isOpen is bool &&
+        (data.serviceFeePercent is int || data.serviceFeePercent is float) &&
+        data.serviceFeePercent >= 0 && data.serviceFeePercent <= 25 &&
+        data.qrisMerchantName is string && data.qrisMerchantName.size() >= 1 && data.qrisMerchantName.size() <= 120 &&
+        (!('qrisImageUrl' in data) || (data.qrisImageUrl is string && data.qrisImageUrl.size() <= 500)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['Makanan Utama', 'Kopi & Minuman', 'Pastry & Camilan', 'Kemasan / Pantry'];
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'description', 'price',
+          'stock', 'unit', 'imageUrl', 'isAvailable', 'featured', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'description', 'price',
+          'stock', 'unit', 'imageUrl', 'isAvailable', 'featured', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidCategory(data.category) &&
+        data.description is string && data.description.size() <= 600 &&
+        (data.price is int || data.price is float) && data.price > 0 && data.price <= 100000000 &&
+        data.stock is int && data.stock >= 0 && data.stock <= 100000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32 &&
+        data.imageUrl is string && data.imageUrl.size() <= 500 &&
+        data.isAvailable is bool &&
+        data.featured is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderType(ot) {
+      return ot in ['Makan di Tempat', 'Ambil Sendiri', 'Kirim Kurir'];
+    }
+
+    function isValidPaymentMethod(pm) {
+      return pm in ['QRIS', 'Virtual Account', 'E-Wallet', 'Tunai / Kasir'];
+    }
+
+    function isValidPaymentStatus(ps) {
+      return ps in ['Menunggu Pembayaran', 'Lunas', 'Dibatalkan'];
+    }
+
+    function isValidOrderStatus(os) {
+      return os in ['Pesanan Baru', 'Diproses', 'Siap Diambil', 'Selesai', 'Dibatalkan'];
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'orderNumber', 'buyerUid', 'customerName', 'customerPhone',
+          'orderType', 'tableOrAddress', 'notes', 'items', 'subtotal',
+          'serviceFee', 'total', 'paymentMethod', 'paymentStatus',
+          'paymentReference', 'orderStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orderNumber', 'buyerUid', 'customerName', 'customerPhone',
+          'orderType', 'tableOrAddress', 'notes', 'items', 'subtotal',
+          'serviceFee', 'total', 'paymentMethod', 'paymentStatus',
+          'paymentReference', 'virtualAccountNumber', 'qrisPayload',
+          'paidAt', 'orderStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32 &&
+        data.buyerUid is string && data.buyerUid.size() >= 1 && data.buyerUid.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 40 &&
+        isValidOrderType(data.orderType) &&
+        data.tableOrAddress is string && data.tableOrAddress.size() >= 1 && data.tableOrAddress.size() <= 240 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+        data.items[0] is map &&
+        (data.subtotal is int || data.subtotal is float) && data.subtotal > 0 &&
+        (data.serviceFee is int || data.serviceFee is float) && data.serviceFee >= 0 &&
+        (data.total is int || data.total is float) && data.total >= data.subtotal &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        isValidPaymentStatus(data.paymentStatus) &&
+        data.paymentReference is string && data.paymentReference.size() >= 4 && data.paymentReference.size() <= 64 &&
+        (!('virtualAccountNumber' in data) || data.virtualAccountNumber == null || (data.virtualAccountNumber is string && data.virtualAccountNumber.size() <= 40)) &&
+        (!('qrisPayload' in data) || data.qrisPayload == null || (data.qrisPayload is string && data.qrisPayload.size() <= 256)) &&
+        (!('paidAt' in data) || data.paidAt == null || data.paidAt is timestamp) &&
+        isValidOrderStatus(data.orderStatus) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll([
+          'id', 'menuId', 'menuName', 'delta', 'previousStock',
+          'newStock', 'reason', 'actorUid', 'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'menuId', 'menuName', 'delta', 'previousStock',
+          'newStock', 'reason', 'actorUid', 'orderId', 'timestamp'
+        ]) &&
+        isValidId(data.id) &&
+        data.menuId is string && data.menuId.size() >= 1 && data.menuId.size() <= 128 &&
+        data.menuName is string && data.menuName.size() >= 1 && data.menuName.size() <= 120 &&
+        data.delta is int && data.delta >= -10000 && data.delta <= 100000 &&
+        data.previousStock is int && data.previousStock >= 0 &&
+        data.newStock is int && data.newStock >= 0 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        (!('orderId' in data) || data.orderId == null || isValidId(data.orderId)) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['id', 'dataUrl', 'filename', 'uploadedBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'dataUrl', 'filename', 'uploadedBy', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 350000 &&
+        data.dataUrl.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,.+$') &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 120 &&
+        data.uploadedBy is string && data.uploadedBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrderCounter(data) {
+      return data.keys().hasAll(['value', 'updatedAt']) &&
+        data.keys().hasOnly(['value', 'updatedAt']) &&
+        data.value is int && data.value >= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Connection Check Document ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Admin Directory ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // --- Store Settings ---
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'store';
+      allow create: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
+        isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
+        isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+    }
+
+    // --- Menu Catalog ---
+    match /menuItems/{menuId} {
+      allow get: if isValidId(menuId);
+      allow list: if true;
+      allow create: if isValidId(menuId) && isAdmin() &&
+        isValidMenuItem(incoming()) &&
+        incoming().id == menuId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(menuId) && isVerifiedUser() &&
+        isValidMenuItem(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            // Buyer checkout deduction: strictly stock & updatedAt only, non-negative decrement
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+            existing().isAvailable == true &&
+            incoming().stock >= 0 &&
+            incoming().stock < existing().stock
+          )
+        );
+      allow delete: if isValidId(menuId) && isAdmin();
+    }
+
+    // --- Orders (PII Protected) ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isVerifiedUser() && (
+        isAdmin() || existing().buyerUid == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isAdmin() || resource.data.buyerUid == request.auth.uid
+      );
+      allow create: if isValidId(orderId) && isVerifiedUser() &&
+        isValidOrder(incoming()) &&
+        incoming().id == orderId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().buyerUid == request.auth.uid &&
+            incoming().paymentStatus == 'Menunggu Pembayaran' &&
+            incoming().orderStatus == 'Pesanan Baru' &&
+            !('paidAt' in incoming())
+          )
+        );
+      allow update: if isValidId(orderId) && isVerifiedUser() &&
+        isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().buyerUid == existing().buyerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            // Buyer may ONLY switch payment method while pending & not closed/cancelled
+            existing().buyerUid == request.auth.uid &&
+            existing().paymentStatus == 'Menunggu Pembayaran' &&
+            existing().orderStatus != 'Dibatalkan' &&
+            existing().orderStatus != 'Selesai' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentMethod', 'qrisPayload', 'virtualAccountNumber', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // --- Stock Movements Ledger ---
+    match /stockMovements/{movementId} {
+      allow get: if isValidId(movementId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(movementId) && isVerifiedUser() &&
+        isValidStockMovement(incoming()) &&
+        incoming().id == movementId &&
+        incoming().timestamp == request.time && (
+          isAdmin() || (
+            incoming().actorUid == request.auth.uid &&
+            incoming().delta < 0 &&
+            'orderId' in incoming() &&
+            incoming().orderId is string &&
+            existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
+          )
+        );
+      allow delete: if isValidId(movementId) && isAdmin();
+    }
+
+    // --- Compressed Uploaded Media ---
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow create: if isValidId(mediaId) && isAdmin() &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == mediaId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(mediaId) && isAdmin() &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // --- Order Counter ---
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && counterId == 'orders' && isVerifiedUser();
+      allow create: if isValidId(counterId) && counterId == 'orders' && isVerifiedUser() &&
+        isValidOrderCounter(incoming()) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (incoming().value >= 1000 && incoming().value <= 2000)
+        );
+      allow update: if isValidId(counterId) && counterId == 'orders' && isVerifiedUser() &&
+        isValidOrderCounter(incoming()) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['value', 'updatedAt']) &&
+            incoming().value == existing().value + 1
+          )
+        );
+    }
+  }
+}

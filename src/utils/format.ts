@@ -109,9 +109,9 @@ export function playChime(type: 'success' | 'order' = 'success'): void {
 }
 
 /**
- * Compresses an uploaded image file on the client before sending to /api/upload.
+ * Compresses an uploaded image file on the client before storing in Firestore media collection.
  */
-export async function compressImageFile(file: File, maxDim = 1200): Promise<string> {
+export async function compressImageFile(file: File, maxDim = 900): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
@@ -119,19 +119,30 @@ export async function compressImageFile(file: File, maxDim = 1200): Promise<stri
       const img = new Image();
       img.onerror = () => reject(new Error('File bukan gambar yang valid.'));
       img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
+        let dim = maxDim;
+        let quality = 0.82;
+        const attempt = (): string => {
+          const scale = Math.min(1, dim / Math.max(img.width, img.height));
+          const width = Math.max(1, Math.round(img.width * scale));
+          const height = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return String(reader.result);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          return canvas.toDataURL('image/jpeg', quality);
+        };
+
+        let result = attempt();
+        while (result.length > 260000 && (quality > 0.45 || dim > 480)) {
+          quality = Math.max(0.45, quality - 0.14);
+          dim = Math.max(480, Math.round(dim * 0.8));
+          result = attempt();
         }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
+        resolve(result);
       };
       img.src = String(reader.result);
     };

@@ -247,10 +247,14 @@ export function StorefrontView({
               ))}
             </div>
           ) : filteredMenu.length === 0 ? (
-            <div className="mt-10 py-16 text-center bg-white rounded-xl border border-[#E6E2DC]">
-              <p className="font-display text-lg text-[#161615]">Menu tidak ditemukan</p>
-              <p className="text-sm text-[#6B6760] mt-1">
-                Coba ubah kata kunci pencarian atau pilih kategori lain.
+            <div className="mt-10 py-16 px-6 text-center bg-white rounded-xl border border-[#E6E2DC]">
+              <p className="font-display text-lg text-[#161615]">
+                {menuItems.length === 0 ? 'Katalog menu belum disiapkan' : 'Menu tidak ditemukan'}
+              </p>
+              <p className="text-sm text-[#6B6760] mt-1 max-w-md mx-auto">
+                {menuItems.length === 0
+                  ? 'Pemilik toko perlu masuk satu kali ke halaman Admin untuk menyiapkan daftar menu awal secara otomatis.'
+                  : 'Coba ubah kata kunci pencarian atau pilih kategori lain.'}
               </p>
             </div>
           ) : (
