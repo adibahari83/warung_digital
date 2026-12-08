@@ -1,0 +1,6 @@
+{
+  "name": "Kala Rasa — Etalase Kuliner & Dasbor Admin Real-Time",
+  "description": "Aplikasi penjualan kuliner modern dengan sistem pembayaran terintegrasi, unggah foto menu mandiri, dan dasbor admin real-time untuk mengelola pesanan serta stok.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

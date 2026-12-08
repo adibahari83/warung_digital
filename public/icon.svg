@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#114B36"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" stroke="#FAF9F7" stroke-opacity="0.16" stroke-width="4"/>
+  <!-- Warm steam lines -->
+  <path d="M214 134C214 114 232 108 232 88" stroke="#D9B98A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 122C256 98 276 92 276 70" stroke="#FAF9F7" stroke-width="14" stroke-linecap="round"/>
+  <path d="M298 134C298 114 316 108 316 88" stroke="#D9B98A" stroke-width="14" stroke-linecap="round"/>
+  <!-- Artisanal bowl silhouette -->
+  <path d="M124 224H388C388 308 332 362 256 362C180 362 124 308 124 224Z" fill="#FAF9F7"/>
+  <!-- Rim accent -->
+  <rect x="112" y="204" width="288" height="24" rx="12" fill="#D9B98A"/>
+  <!-- Base foot -->
+  <path d="M204 360H308L320 392C322 397 318 402 312 402H200C194 402 190 397 192 392L204 360Z" fill="#FAF9F7" fill-opacity="0.9"/>
+  <!-- Minimalist leaf detail -->
+  <path d="M256 260C278 260 296 276 296 298C274 298 256 282 256 260Z" fill="#114B36"/>
+  <path d="M256 260C234 260 216 276 216 298C238 298 256 282 256 260Z" fill="#114B36" fill-opacity="0.55"/>
+</svg>
