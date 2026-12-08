@@ -20,8 +20,11 @@ import {
   FileSpreadsheet,
   HardDrive,
   CalendarClock,
+  ShieldCheck,
+  UserPlus,
 } from 'lucide-react';
 import type {
+  AdminAccessEntry,
   CleanupExecutionResult,
   CleanupOptions,
   CleanupPreviewResult,
@@ -40,7 +43,7 @@ import { MenuFormModal } from './MenuFormModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useResolvedImageUrl } from '../utils/mediaResolver';
 
-type AdminTab = 'orders' | 'menu' | 'stock' | 'settings';
+type AdminTab = 'orders' | 'menu' | 'stock' | 'admins' | 'settings';
 
 interface StorageInfo {
   menuCount: number;
@@ -82,6 +85,10 @@ interface AdminDashboardProps {
   }>;
   onPreviewCleanup: (opts: CleanupOptions) => Promise<CleanupPreviewResult>;
   onRunCleanup: (opts: CleanupOptions) => Promise<CleanupExecutionResult>;
+  adminList: AdminAccessEntry[];
+  currentUserEmail?: string | null;
+  onAddAdminEmail: (email: string) => Promise<void>;
+  onRemoveAdminEmail: (email: string) => Promise<void>;
 }
 
 const ORDER_FILTERS: Array<'Semua' | OrderStatus> = [
@@ -115,6 +122,10 @@ export function AdminDashboard({
   onRestoreBackup,
   onPreviewCleanup,
   onRunCleanup,
+  adminList,
+  currentUserEmail,
+  onAddAdminEmail,
+  onRemoveAdminEmail,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('orders');
   const [orderFilter, setOrderFilter] = useState<'Semua' | OrderStatus>('Semua');
@@ -123,6 +134,12 @@ export function AdminDashboard({
   const [editingMenu, setEditingMenu] = useState<MenuItem | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+
+  // Admin access management local state
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
 
   // Settings local form state
   const [settingsForm, setSettingsForm] = useState<StoreSettings>(storeSettings);
@@ -476,10 +493,42 @@ export function AdminDashboard({
     URL.revokeObjectURL(url);
   };
 
+  const handleAddAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminError(null);
+    setAdminNotice(null);
+    if (!newAdminEmail.trim()) return;
+    setAdminBusy(true);
+    try {
+      await onAddAdminEmail(newAdminEmail);
+      setAdminNotice(`Email ${newAdminEmail.trim().toLowerCase()} berhasil ditambahkan sebagai Admin.`);
+      setNewAdminEmail('');
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Gagal menambah email admin.');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const handleDeleteAdminEmail = async (email: string) => {
+    setAdminError(null);
+    setAdminNotice(null);
+    setAdminBusy(true);
+    try {
+      await onRemoveAdminEmail(email);
+      setAdminNotice(`Akses admin untuk ${email} telah dihapus.`);
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Gagal menghapus akses admin.');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
   const tabTitles: Record<AdminTab, string> = {
     orders: 'Pesanan Real-Time',
     menu: 'Menu, Foto & Stok',
     stock: 'Riwayat Mutasi Stok',
+    admins: 'Manajemen Login Admin',
     settings: 'Pengaturan Toko',
   };
 
@@ -568,6 +617,26 @@ export function AdminDashboard({
                 <History className="w-4 h-4" />
                 <span>Mutasi Stok</span>
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('admins');
+                setAdminError(null);
+                setAdminNotice(null);
+              }}
+              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'admins'
+                  ? 'bg-neutral-900 text-white'
+                  : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4" />
+                <span>Akses Admin</span>
+              </span>
+              <span className="font-mono-tabular text-xs opacity-80">{adminList.length}</span>
             </button>
 
             <button
@@ -1092,7 +1161,109 @@ export function AdminDashboard({
             </section>
           )}
 
-          {/* TAB 4: STORE SETTINGS */}
+          {/* TAB 4: ADMIN ACCESS MANAGEMENT */}
+          {activeTab === 'admins' && (
+            <section className="max-w-xl bg-white rounded-xl border border-neutral-200 p-6 space-y-5">
+              <div>
+                <h2 className="text-base font-semibold text-neutral-900">
+                  Manajemen Email Login Admin
+                </h2>
+                <p className="text-xs text-neutral-500 mt-1">
+                  Tambahkan alamat email Google siapa saja yang diizinkan masuk ke Dasbor Admin untuk mengedit menu, stok, dan pengaturan toko.
+                </p>
+              </div>
+
+              {adminError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                  {adminError}
+                </div>
+              )}
+
+              {adminNotice && (
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                  {adminNotice}
+                </div>
+              )}
+
+              <form onSubmit={handleAddAdminSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="email"
+                  required
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="Masukkan email Google, mis. kasir@gmail.com"
+                  className="flex-1 px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm text-neutral-900 focus:outline-none focus:border-[#114B36]"
+                />
+                <button
+                  type="submit"
+                  disabled={adminBusy}
+                  className="px-4 py-2.5 rounded-lg bg-[#114B36] text-white text-xs font-semibold hover:bg-[#0D3B2A] disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{adminBusy ? 'Menyimpan...' : 'Tambah Admin'}</span>
+                </button>
+              </form>
+
+              <div className="border border-neutral-200 rounded-lg divide-y divide-neutral-200">
+                {adminList.length === 0 ? (
+                  <div className="p-4 text-xs text-neutral-500 text-center">
+                    Belum ada daftar email admin tersimpan.
+                  </div>
+                ) : (
+                  adminList.map((entry) => {
+                    const isSelf =
+                      Boolean(currentUserEmail) &&
+                      entry.email.toLowerCase() === currentUserEmail?.trim().toLowerCase();
+                    const isOwner = entry.role === 'owner';
+                    return (
+                      <div
+                        key={entry.email}
+                        className="px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-medium text-neutral-900 truncate">
+                              {entry.email}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                                isOwner
+                                  ? 'bg-[#114B36]/10 text-[#114B36]'
+                                  : 'bg-neutral-100 text-neutral-700'
+                              }`}
+                            >
+                              {isOwner ? 'Admin Utama' : 'Admin'}
+                            </span>
+                            {isSelf && (
+                              <span className="text-[11px] text-neutral-500">(Anda)</span>
+                            )}
+                          </div>
+                          {entry.addedBy && !isOwner && (
+                            <p className="text-[11px] text-neutral-500 mt-0.5">
+                              Ditambahkan oleh {entry.addedBy}
+                            </p>
+                          )}
+                        </div>
+
+                        {!isOwner && !isSelf && (
+                          <button
+                            type="button"
+                            disabled={adminBusy}
+                            onClick={() => handleDeleteAdminEmail(entry.email)}
+                            className="px-2.5 py-1.5 rounded-md border border-neutral-200 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 shrink-0"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 5: STORE SETTINGS */}
           {activeTab === 'settings' && (
             <section className="max-w-xl bg-white rounded-xl border border-neutral-200 p-6">
               <h2 className="text-base font-semibold text-neutral-900">Pengaturan Toko &amp; Kasir</h2>

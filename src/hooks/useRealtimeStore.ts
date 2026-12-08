@@ -21,7 +21,6 @@ import {
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   googleProvider,
   handleFirestoreError,
@@ -29,6 +28,7 @@ import {
 } from '../firebase';
 import { primeMediaCache } from '../utils/mediaResolver';
 import type {
+  AdminAccessEntry,
   CleanupExecutionResult,
   CleanupOptions,
   CleanupPreviewResult,
@@ -176,9 +176,47 @@ export function useRealtimeStore() {
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+  const [isStoreClaimed, setIsStoreClaimed] = useState<boolean | null>(null);
+  const [adminList, setAdminList] = useState<AdminAccessEntry[]>([]);
   const seededOnceRef = useRef<boolean>(false);
 
-  // 1. Auth readiness gate & admin role verification
+  // 1a. Live subscription to non-PII store admin claim status
+  useEffect(() => {
+    const statusRef = doc(db, 'settings', 'adminStatus');
+    const unsubscribe = onSnapshot(
+      statusRef,
+      (snap) => {
+        setIsStoreClaimed(snap.exists() && Boolean((snap.data() as { claimed?: boolean }).claimed));
+      },
+      () => {
+        setIsStoreClaimed(false);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
+  const checkAdminRoleForUser = useCallback(async (user: User | null): Promise<boolean> => {
+    if (!user || !user.emailVerified || !user.email) {
+      return false;
+    }
+    const emailLower = user.email.trim().toLowerCase();
+    try {
+      const [accessSnap, legacySnap] = await Promise.all([
+        getDoc(doc(db, 'adminAccess', emailLower)).catch(() => null),
+        getDoc(doc(db, 'admins', user.uid)).catch(() => null),
+      ]);
+      if (accessSnap?.exists() || legacySnap?.exists()) {
+        return true;
+      }
+      // Fallback check if user is the primary admin owner
+      const ownerSnap = await getDoc(doc(db, 'settings', 'adminOwner')).catch(() => null);
+      return Boolean(ownerSnap?.exists());
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // 1b. Auth readiness gate & admin role verification
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
@@ -187,24 +225,12 @@ export function useRealtimeStore() {
         setAuthReady(true);
         return;
       }
-
-      if (user.email === BOOTSTRAPPED_ADMIN_EMAIL) {
-        setIsAdminAuthenticated(true);
-        setAuthReady(true);
-        return;
-      }
-
-      try {
-        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        setIsAdminAuthenticated(adminSnap.exists());
-      } catch {
-        setIsAdminAuthenticated(false);
-      } finally {
-        setAuthReady(true);
-      }
+      const allowed = await checkAdminRoleForUser(user);
+      setIsAdminAuthenticated(allowed);
+      setAuthReady(true);
     });
     return unsubscribe;
-  }, []);
+  }, [checkAdminRoleForUser]);
 
   // 2. Public live subscription to Store Settings
   useEffect(() => {
@@ -424,7 +450,41 @@ export function useRealtimeStore() {
     return unsubscribe;
   }, [authReady, isAdminAuthenticated]);
 
-  // --- Authentication Actions ---
+  // 6b. Admin-only live Admin Access list subscription
+  useEffect(() => {
+    if (!authReady || !isAdminAuthenticated) {
+      setAdminList([]);
+      return;
+    }
+
+    const q = query(collection(db, 'adminAccess'), limit(50));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const entries: AdminAccessEntry[] = snapshot.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            email: String(data.email || d.id),
+            role: data.role === 'owner' ? 'owner' : 'admin',
+            addedBy: String(data.addedBy || ''),
+            createdAt: toIsoString(data.createdAt),
+          };
+        });
+        entries.sort((a, b) => {
+          if (a.role === 'owner' && b.role !== 'owner') return -1;
+          if (a.role !== 'owner' && b.role === 'owner') return 1;
+          return a.email.localeCompare(b.email);
+        });
+        setAdminList(entries);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'adminAccess');
+      }
+    );
+    return unsubscribe;
+  }, [authReady, isAdminAuthenticated]);
+
+  // --- Authentication & Admin Management Actions ---
 
   const signInWithGoogle = useCallback(async () => {
     try {
@@ -437,6 +497,101 @@ export function useRealtimeStore() {
   const logoutUser = useCallback(async () => {
     await signOut(auth);
   }, []);
+
+  const claimStoreAdmin = useCallback(async () => {
+    let user = auth.currentUser;
+    if (!user) {
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        user = result.user;
+      } catch (err) {
+        throw new Error(formatAuthError(err));
+      }
+    }
+    if (!user || !user.emailVerified || !user.email) {
+      throw new Error('Akun Google terverifikasi diperlukan untuk menjadi Admin Utama.');
+    }
+
+    const emailLower = user.email.trim().toLowerCase();
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'settings', 'adminOwner'), {
+        ownerUid: user.uid,
+        ownerEmail: emailLower,
+        claimedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'settings', 'adminStatus'), {
+        claimed: true,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'adminAccess', emailLower), {
+        email: emailLower,
+        role: 'owner',
+        addedBy: emailLower,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      setIsStoreClaimed(true);
+      setIsAdminAuthenticated(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('permission') || msg.includes('PERMISSION_DENIED')) {
+        setIsStoreClaimed(true);
+        throw new Error('Toko ini sudah memiliki Admin Utama. Masuk dengan email admin yang terdaftar.');
+      }
+      handleFirestoreError(err, OperationType.WRITE, 'settings/adminOwner');
+    }
+  }, []);
+
+  const addAdminEmail = useCallback(
+    async (rawEmail: string) => {
+      const actor = auth.currentUser;
+      if (!actor || !actor.email || !isAdminAuthenticated) {
+        throw new Error('Sesi admin diperlukan.');
+      }
+      const emailLower = rawEmail.trim().toLowerCase();
+      if (!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(emailLower)) {
+        throw new Error('Format alamat email Google tidak valid.');
+      }
+      if (adminList.some((a) => a.email === emailLower)) {
+        throw new Error(`Email ${emailLower} sudah terdaftar sebagai admin.`);
+      }
+      try {
+        await setDoc(doc(db, 'adminAccess', emailLower), {
+          email: emailLower,
+          role: 'admin',
+          addedBy: actor.email.trim().toLowerCase(),
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `adminAccess/${emailLower}`);
+      }
+    },
+    [adminList, isAdminAuthenticated]
+  );
+
+  const removeAdminEmail = useCallback(
+    async (rawEmail: string) => {
+      const actor = auth.currentUser;
+      if (!actor || !actor.email || !isAdminAuthenticated) {
+        throw new Error('Sesi admin diperlukan.');
+      }
+      const emailLower = rawEmail.trim().toLowerCase();
+      if (emailLower === actor.email.trim().toLowerCase()) {
+        throw new Error('Anda tidak dapat menghapus akun yang sedang digunakan.');
+      }
+      const target = adminList.find((a) => a.email === emailLower);
+      if (target?.role === 'owner') {
+        throw new Error('Admin Utama (Pemilik) tidak dapat dihapus.');
+      }
+      try {
+        await deleteDoc(doc(db, 'adminAccess', emailLower));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `adminAccess/${emailLower}`);
+      }
+    },
+    [adminList, isAdminAuthenticated]
+  );
 
   // --- Admin Media Upload (Compressed into /media/{mediaId}) ---
 
@@ -1518,8 +1673,13 @@ export function useRealtimeStore() {
         }
       : null,
     isAdminAuthenticated,
+    isStoreClaimed,
+    adminList,
     signInWithGoogle,
     logoutUser,
+    claimStoreAdmin,
+    addAdminEmail,
+    removeAdminEmail,
     refreshState,
     uploadImage,
     createMenu,

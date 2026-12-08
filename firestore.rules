@@ -12,6 +12,11 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidEmailId(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -25,16 +30,28 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
     }
 
-    function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'esbete83@gmail.com';
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwnerClaimed() {
+      return exists(/databases/$(database)/documents/settings/adminOwner);
+    }
+
+    function isAdminOwner() {
+      return isVerifiedUser() && isOwnerClaimed() &&
+        get(/databases/$(database)/documents/settings/adminOwner).data.ownerUid == request.auth.uid;
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || (
-        isVerifiedUser() &&
+      return isVerifiedUser() && (
+        isAdminOwner() ||
+        exists(/databases/$(database)/documents/adminAccess/$(callerEmail())) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -46,6 +63,30 @@ service cloud.firestore {
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
         data.createdAt is timestamp;
+    }
+
+    function isValidAdminAccess(data) {
+      return data.keys().hasAll(['email', 'role', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'addedBy', 'createdAt']) &&
+        isValidEmailId(data.email) &&
+        data.role in ['owner', 'admin'] &&
+        data.addedBy is string && data.addedBy.size() >= 3 && data.addedBy.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminOwner(data) {
+      return data.keys().hasAll(['ownerUid', 'ownerEmail', 'claimedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'ownerEmail', 'claimedAt']) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isValidEmailId(data.ownerEmail) &&
+        data.claimedAt is timestamp;
+    }
+
+    function isValidAdminStatus(data) {
+      return data.keys().hasAll(['claimed', 'updatedAt']) &&
+        data.keys().hasOnly(['claimed', 'updatedAt']) &&
+        data.claimed == true &&
+        data.updatedAt is timestamp;
     }
 
     function isValidStoreSettings(data) {
@@ -211,11 +252,61 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
     }
 
-    // --- Store Settings ---
+    // --- Email-Keyed Admin Management Directory ---
+    match /adminAccess/{emailId} {
+      allow get: if isValidEmailId(emailId) && isVerifiedUser() && (
+        emailId == callerEmail() || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(emailId) && isVerifiedUser() &&
+        isValidAdminAccess(incoming()) &&
+        incoming().email == emailId &&
+        incoming().createdAt == request.time && (
+          (isAdmin() && incoming().role == 'admin') ||
+          (
+            !isOwnerClaimed() &&
+            emailId == callerEmail() &&
+            incoming().role == 'owner' &&
+            existsAfter(/databases/$(database)/documents/settings/adminOwner) &&
+            existsAfter(/databases/$(database)/documents/settings/adminStatus)
+          )
+        );
+      allow update: if false;
+      allow delete: if isValidEmailId(emailId) && isAdmin() &&
+        emailId != callerEmail() &&
+        existing().role != 'owner';
+    }
+
+    // --- Store Settings, Ownership Lock & Claim Status ---
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && settingId == 'store';
-      allow create: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
-        isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+      allow get: if isValidId(settingId) && (
+        settingId == 'store' ||
+        settingId == 'adminStatus' ||
+        (settingId == 'adminOwner' && isAdmin())
+      );
+      allow create: if isValidId(settingId) && (
+        (
+          settingId == 'store' && isAdmin() &&
+          isValidStoreSettings(incoming()) && incoming().updatedAt == request.time
+        ) ||
+        (
+          settingId == 'adminOwner' && isVerifiedUser() &&
+          !exists(/databases/$(database)/documents/settings/adminOwner) &&
+          isValidAdminOwner(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().ownerEmail == callerEmail() &&
+          incoming().claimedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/settings/adminStatus) &&
+          existsAfter(/databases/$(database)/documents/adminAccess/$(callerEmail()))
+        ) ||
+        (
+          settingId == 'adminStatus' && isVerifiedUser() &&
+          !exists(/databases/$(database)/documents/settings/adminStatus) &&
+          isValidAdminStatus(incoming()) &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/settings/adminOwner)
+        )
+      );
       allow update: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
         isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
     }

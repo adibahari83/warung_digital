@@ -115,6 +115,13 @@ export interface AdminAuthStatus {
   authenticated: boolean;
 }
 
+export interface AdminAccessEntry {
+  email: string;
+  role: 'owner' | 'admin';
+  addedBy: string;
+  createdAt: string;
+}
+
 export type CleanupRetentionDays = 7 | 30 | 90 | 0;
 
 export interface CleanupOptions {

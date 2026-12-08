@@ -27,8 +27,13 @@ function AppShell() {
     authReady,
     currentUser,
     isAdminAuthenticated,
+    isStoreClaimed,
+    adminList,
     signInWithGoogle,
     logoutUser,
+    claimStoreAdmin,
+    addAdminEmail,
+    removeAdminEmail,
     refreshState,
     uploadImage,
     createMenu,
@@ -166,13 +171,19 @@ function AppShell() {
             onRestoreBackup={restoreBackup}
             onPreviewCleanup={previewCleanup}
             onRunCleanup={runCleanup}
+            adminList={adminList}
+            currentUserEmail={currentUser?.email}
+            onAddAdminEmail={addAdminEmail}
+            onRemoveAdminEmail={removeAdminEmail}
           />
         ) : (
           <AdminAuthGate
             storeName={storeSettings.storeName}
             authReady={authReady}
+            isStoreClaimed={isStoreClaimed}
             currentUser={currentUser}
             onSignInGoogle={signInWithGoogle}
+            onClaimAdmin={claimStoreAdmin}
             onLogout={logoutUser}
             onBackToStore={exitAdminToStorefront}
           />

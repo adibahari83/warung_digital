@@ -20,6 +20,69 @@
       },
       "required": ["email", "addedBy", "createdAt"]
     },
+    "AdminAccess": {
+      "title": "AdminAccess",
+      "description": "Email-keyed authorized store administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"]
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "addedBy", "createdAt"]
+    },
+    "AdminOwner": {
+      "title": "AdminOwner",
+      "description": "Immutable first-admin ownership lock.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "ownerEmail", "claimedAt"]
+    },
+    "AdminStatus": {
+      "title": "AdminStatus",
+      "description": "Non-PII public flag indicating whether the primary admin has been claimed.",
+      "type": "object",
+      "properties": {
+        "claimed": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["claimed", "updatedAt"]
+    },
     "StoreSettings": {
       "title": "StoreSettings",
       "description": "Public storefront and payment configuration.",
@@ -395,11 +458,15 @@
   "firestore": {
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Store administrators allowed to manage catalog, orders, QRIS, and backups."
+      "description": "Legacy UID-keyed administrator directory."
+    },
+    "/adminAccess/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminAccess" },
+      "description": "Email-keyed authorized store administrators managed from /admin."
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/StoreSettings" },
-      "description": "Public storefront and QRIS merchant settings (singleton doc 'store')."
+      "description": "Store settings ('store'), ownership lock ('adminOwner'), and public claim status ('adminStatus')."
     },
     "/menuItems/{menuId}": {
       "schema": { "$ref": "#/entities/MenuItem" },
